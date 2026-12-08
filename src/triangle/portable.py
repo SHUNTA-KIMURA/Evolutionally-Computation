@@ -1,0 +1,120 @@
+"""Self-contained offline questionnaires for friends; explicit JSON return/import."""
+import base64
+import hashlib
+from io import BytesIO
+from html import escape
+import json
+from pathlib import Path
+
+import numpy as np
+
+from .core import atomic_json, render
+from .server import HTML
+from .session import Session
+
+
+def _data_url(image):
+    buffer = BytesIO()
+    image.save(buffer, format='PNG')
+    return 'data:image/png;base64,' + base64.b64encode(buffer.getvalue()).decode()
+
+
+BRIDGE = r'''
+const portable=__PAYLOAD__;
+const storageKey='triangle-survey-'+portable.id;
+let saved=[];
+try { saved=JSON.parse(localStorage.getItem(storageKey)||'[]'); } catch(e) {}
+if(!Array.isArray(saved)||saved.length>portable.pairs.length)saved=[];
+function localState(){return {mode:portable.mode,answered:saved.length,budget:portable.pairs.length,
+ generation:0,version:saved.length,done:saved.length===portable.pairs.length};}
+window.fetch=async function(path,options){
+ if(path==='/api/state')return new Response(JSON.stringify(localState()));
+ if(path==='/api/answer'){
+  const a=JSON.parse(options.body);
+  if(a.version!==saved.length||saved.length>=portable.pairs.length||!['left','right','tie','skip'].includes(a.choice))
+   return new Response(JSON.stringify({error:'回答の状態が一致しません'}),{status:400});
+  saved.push({index:saved.length,choice:a.choice,timestamp:new Date().toISOString()});
+  try{localStorage.setItem(storageKey,JSON.stringify(saved));}catch(e){
+   document.querySelector('#error').textContent='このブラウザでは途中保存ができません。ページを閉じずに回答し、最後に回答ファイルを保存してください。';}
+  document.querySelector('#download').disabled=saved.length!==portable.pairs.length;
+  return new Response(JSON.stringify(localState()));
+ }
+ throw Error('Unsupported offline request');
+};
+window.addEventListener('DOMContentLoaded',()=>{
+ const download=document.createElement('button');download.id='download';download.textContent='回答ファイルを保存';
+ download.disabled=saved.length!==portable.pairs.length;
+ download.onclick=()=>{
+  const blob=new Blob([JSON.stringify({survey_id:portable.id,answers:saved},null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='triangle-answers-'+portable.id.slice(0,8)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ };
+ document.querySelector('#done').textContent='回答が終わりました。「回答ファイルを保存」を押し、保存したJSONファイルを依頼者に返してください。';
+ document.querySelector('#done').appendChild(document.createElement('br'));document.querySelector('#done').appendChild(download);
+});
+'''
+
+
+def export_survey(directory, output):
+    session = Session(directory)
+    s = session.state
+    if s['mode'] not in ('collect', 'evaluate') or s['answers']:
+        raise ValueError('Export requires a fresh collect or evaluate session')
+    output = Path(output)
+    if output.exists():
+        raise ValueError('Survey output already exists')
+    blueprint_path = session.directory / 'survey.json'
+    if blueprint_path.exists():
+        blueprint = json.loads(blueprint_path.read_text())
+    else:
+        rng = np.random.default_rng()
+        rng.bit_generator.state = s['rng']
+        pairs = [s['current']]
+        for pair in s['pairs'][1:]:
+            pair = list(pair)
+            if rng.random() < .5:
+                pair.reverse()
+            pairs.append(pair)
+        identity = dict(target=s['target_sha256'], participant=s['participant'],
+                        mode=s['mode'], pool=s['pool'], pairs=pairs)
+        identity_hash = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+        blueprint = dict(id=identity_hash, pairs=pairs)
+        atomic_json(blueprint_path, blueprint)
+    images = [_data_url(render(g, session.target)) for g in s['pool']]
+    payload = dict(id=blueprint['id'], pairs=blueprint['pairs'], images=images,
+                   target=_data_url(session.target), mode=s['mode'])
+    bridge = BRIDGE.replace('__PAYLOAD__', json.dumps(payload))
+    html = HTML.replace('<script>', '<script>' + bridge, 1).replace('__TOKEN__', '"offline"')
+    html = html.replace('__CREDIT__', escape(s.get('credit', '')))
+    html = html.replace('im.src=`/image/${slot}?v=${state.version}`;',
+                        "im.src=slot==='target'?portable.target:portable.images[portable.pairs[state.version][slot==='left'?0:1]];")
+    # No claims about on-disk persistence: exported HTML keeps progress in browser storage.
+    html = html.replace('回答は1問ごとに保存されます。途中で閉じて、同じセッションを再開できます。',
+                        '途中経過はこのブラウザに保存します。最後に回答ファイルを保存して依頼者に返してください。')
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(html, encoding='utf-8')
+    print(f'Saved offline survey: {output} ({len(blueprint["pairs"])} questions)')
+
+
+def import_answers(directory, source):
+    session = Session(directory)
+    if session.state['answers']:
+        raise ValueError('Session already has answers; duplicate import is not allowed')
+    blueprint = json.loads((session.directory / 'survey.json').read_text())
+    data = json.loads(Path(source).read_text())
+    answers = data.get('answers')
+    if data.get('survey_id') != blueprint['id'] or not isinstance(answers, list):
+        raise ValueError('Answer file belongs to another survey')
+    if len(answers) != len(blueprint['pairs']):
+        raise ValueError('Complete the questionnaire before importing')
+    # Validate every record before changing anything on disk.
+    for i, a in enumerate(answers):
+        if not isinstance(a, dict) or type(a.get('index')) is not int or a['index'] != i or a.get('choice') not in ('left', 'right', 'tie', 'skip'):
+            raise ValueError(f'Invalid answer at index {i}')
+        if not isinstance(a.get('timestamp'), str):
+            raise ValueError('Missing response timestamp')
+    for i, a in enumerate(answers):
+        session.state['current'] = blueprint['pairs'][i]
+        session.answer(i, a['choice'], persist=False)
+        session.state['answers'][-1]['responded_at'] = a['timestamp']
+    session.save()
+    print(f'Imported {len(answers)} answers into {directory}')

@@ -2,6 +2,8 @@
 
 Implementation and experiments for a university artificial intelligence assignment. This repository contains the source, configurations, tests, and benchmark data for assignment 5; generated experiment logs and figures are not included.
 
+Assignment 6 adds triangle-image approximation, resumable IEC, offline comparison questionnaires, and a small RLHF bandit pilot. See [TRIANGLE.md](TRIANGLE.md) for preparation, evaluation, and limitations.
+
 ## Methods
 
 - A three-dimensional cubic-lattice HP model and Darwinian, Baldwinian, and Lamarckian genetic algorithms.

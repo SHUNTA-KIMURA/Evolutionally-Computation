@@ -1,0 +1,14 @@
+{
+  "seed": 6,
+  "size": 64,
+  "triangles": 32,
+  "population": 12,
+  "warmup": 100,
+  "iec_questions": 33,
+  "collect_questions": 8,
+  "targets": [
+    {"id": "geometry", "path": "data/triangle/targets/geometry.png"},
+    {"id": "cat", "path": "data/triangle/targets/cat.jpg"},
+    {"id": "wave", "path": "data/triangle/targets/wave.jpg"}
+  ]
+}
