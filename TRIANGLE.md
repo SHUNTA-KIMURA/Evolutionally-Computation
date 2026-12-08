@@ -26,6 +26,8 @@ IECは1画像33問、12個体の勝ち抜き比較を3回行う設定。各比�
 
 途中経過はブラウザのlocalStorageに保存する。ファイルURLでの保存はブラウザ設定に依存するため、保存できない場合は画面に注意を表示する。プライベートブラウズでは永続保存を期待しない。回答JSONは送信やアップロードされず、本人がファイルとして返す。
 
+完了ページには「回答ファイルを保存」と、その画像専用のGoogle Drive提出先リンクを表示する。JSONを保存してから、リンク先のフォルダに本人がアップロードする。提出先はGit管理外の `configs/triangle_uploads.local.json` に画像IDをキー、HTTPS URLを値として設定する（`geometry`、`cat`、`wave`）。表示名は `configs/triangle_pilot.json` の各画像の `label`。ローカル設定がなければ提出先リンクなしで生成できる。既存の配布HTMLは `export --session ... --output ... --upload-url https://... --label 猫 --overwrite` で画像・問題・survey IDを変えずに更新できる。新しい提出先はGit管理外の実験フォルダ内の `survey.json` に保存され、次回のexportにも引き継がれる。配布HTMLには提出先URLが含まれるので、回答を依頼する人に渡す。
+
 ```sh
 # geometryに対応する回答を取り込む（他画像の回答や重複取り込みは拒否）
 .venv/bin/python -m src.triangle import \

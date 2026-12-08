@@ -109,6 +109,9 @@ def main():
     export = sub.add_parser('export', help='Export standalone HTML questionnaire (no Python needed to answer)')
     export.add_argument('--session', required=True)
     export.add_argument('--output', required=True)
+    export.add_argument('--upload-url', help='HTTPS destination for completed response JSON')
+    export.add_argument('--label', help='Target name shown next to the upload link')
+    export.add_argument('--overwrite', action='store_true', help='Replace HTML, preserving survey ID and pairs')
     importing = sub.add_parser('import', help='Import completed questionnaire JSON')
     importing.add_argument('--session', required=True)
     importing.add_argument('--answers', required=True)
@@ -141,7 +144,8 @@ def main():
         elif args.command == 'train':
             train(args)
         elif args.command == 'export':
-            export_survey(args.session, args.output)
+            export_survey(args.session, args.output, upload_url=args.upload_url,
+                          label=args.label, overwrite=args.overwrite)
         elif args.command == 'import':
             import_answers(args.session, args.answers)
     except (ValueError, FileNotFoundError) as exc:

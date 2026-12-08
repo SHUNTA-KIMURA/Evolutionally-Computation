@@ -5,6 +5,7 @@ from io import BytesIO
 from html import escape
 import json
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import numpy as np
 
@@ -48,20 +49,34 @@ window.addEventListener('DOMContentLoaded',()=>{
   const blob=new Blob([JSON.stringify({survey_id:portable.id,answers:saved},null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='triangle-answers-'+portable.id.slice(0,8)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  };
- document.querySelector('#done').textContent='回答が終わりました。「回答ファイルを保存」を押し、保存したJSONファイルを依頼者に返してください。';
+ document.querySelector('#done').textContent=portable.upload_url
+  ?'回答ありがとうございました。以下の手順で回答を提出してください。'
+  :'回答が終わりました。「回答ファイルを保存」を押し、保存したJSONファイルを依頼者に返してください。';
  document.querySelector('#done').appendChild(document.createElement('br'));document.querySelector('#done').appendChild(download);
+ if(portable.upload_url){
+  const instructions=document.createElement('p');
+  instructions.textContent='1. 上のボタンで回答JSONを保存してください。2. 下のリンクを開き、保存したJSONをアップロードしてください。';
+  const upload=document.createElement('a');upload.href=portable.upload_url;
+  upload.target='_blank';upload.rel='noopener noreferrer';
+  upload.textContent=(portable.label||'この画像')+'の回答をGoogle Driveにアップロード';
+  document.querySelector('#done').prepend(instructions);
+  document.querySelector('#done').appendChild(document.createElement('br'));
+  document.querySelector('#done').appendChild(upload);
+ }
 });
 '''
 
 
-def export_survey(directory, output):
+def export_survey(directory, output, upload_url=None, label=None, overwrite=False):
     session = Session(directory)
     s = session.state
     if s['mode'] not in ('collect', 'evaluate') or s['answers']:
         raise ValueError('Export requires a fresh collect or evaluate session')
     output = Path(output)
-    if output.exists():
+    if output.exists() and not overwrite:
         raise ValueError('Survey output already exists')
+    if upload_url and (urlsplit(upload_url).scheme != 'https' or not urlsplit(upload_url).netloc):
+        raise ValueError('Upload destination must be an HTTPS URL')
     blueprint_path = session.directory / 'survey.json'
     if blueprint_path.exists():
         blueprint = json.loads(blueprint_path.read_text())
@@ -79,10 +94,15 @@ def export_survey(directory, output):
         identity_hash = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
         blueprint = dict(id=identity_hash, pairs=pairs)
         atomic_json(blueprint_path, blueprint)
+    if upload_url is not None:
+        blueprint['upload_url'] = upload_url
+    if label is not None:
+        blueprint['label'] = label
     images = [_data_url(render(g, session.target)) for g in s['pool']]
     payload = dict(id=blueprint['id'], pairs=blueprint['pairs'], images=images,
-                   target=_data_url(session.target), mode=s['mode'])
-    bridge = BRIDGE.replace('__PAYLOAD__', json.dumps(payload))
+                   target=_data_url(session.target), mode=s['mode'],
+                   upload_url=blueprint.get('upload_url', ''), label=blueprint.get('label', ''))
+    bridge = BRIDGE.replace('__PAYLOAD__', json.dumps(payload).replace('<', '\\u003c'))
     html = HTML.replace('<script>', '<script>' + bridge, 1).replace('__TOKEN__', '"offline"')
     html = html.replace('__CREDIT__', escape(s.get('credit', '')))
     html = html.replace('im.src=`/image/${slot}?v=${state.version}`;',
@@ -92,6 +112,7 @@ def export_survey(directory, output):
                         '途中経過はこのブラウザに保存します。最後に回答ファイルを保存して依頼者に返してください。')
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(html, encoding='utf-8')
+    atomic_json(blueprint_path, blueprint)
     print(f'Saved offline survey: {output} ({len(blueprint["pairs"])} questions)')
 
 

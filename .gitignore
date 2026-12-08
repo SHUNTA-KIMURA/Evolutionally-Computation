@@ -5,3 +5,4 @@ __pycache__/
 .mplconfig/
 results/
 figures/
+configs/triangle_uploads.local.json

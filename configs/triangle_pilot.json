@@ -7,8 +7,20 @@
   "iec_questions": 33,
   "collect_questions": 8,
   "targets": [
-    {"id": "geometry", "path": "data/triangle/targets/geometry.png"},
-    {"id": "cat", "path": "data/triangle/targets/cat.jpg"},
-    {"id": "wave", "path": "data/triangle/targets/wave.jpg"}
+    {
+      "id": "geometry",
+      "label": "幾何学模様",
+      "path": "data/triangle/targets/geometry.png"
+    },
+    {
+      "id": "cat",
+      "label": "猫",
+      "path": "data/triangle/targets/cat.jpg"
+    },
+    {
+      "id": "wave",
+      "label": "北斎",
+      "path": "data/triangle/targets/wave.jpg"
+    }
   ]
 }
