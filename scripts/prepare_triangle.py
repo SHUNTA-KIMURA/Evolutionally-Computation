@@ -15,7 +15,7 @@ from src.triangle.session import Session
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config', default=str(ROOT / 'configs/triangle_pilot.json'))
-    parser.add_argument('--output', default=str(ROOT / 'results/triangle_pilot'))
+    parser.add_argument('--output', default=str(ROOT / 'results/triangle_ready'))
     parser.add_argument('--participant', default='friend-pilot', help='Anonymous participant ID')
     args = parser.parse_args()
     config = json.loads(Path(args.config).read_text())

@@ -11,7 +11,7 @@
 .venv/bin/python scripts/prepare_triangle.py
 
 # 自分のIEC：起動後、http://127.0.0.1:8766 を開く
-.venv/bin/python -m src.triangle serve --session results/triangle_pilot/geometry/iec
+.venv/bin/python -m src.triangle serve --session results/triangle_ready/geometry/iec
 ```
 
 元画像と候補A/Bを見て「元画像の特徴を残しつつ見た目が好ましい方」を選ぶ。左右キーも使える。「同程度」は同点として扱い、IECで次に残す候補はランダムに決める。「判断できない」は選好データに使わず、IECでは現在の勝ち残りを維持する。
@@ -22,20 +22,20 @@ IECは1画像33問、12個体の勝ち抜き比較を3回行う設定。各比�
 
 ## 友達にはHTMLを渡す
 
-生成される `results/triangle_pilot/surveys/` の `geometry.html`、`cat.html`、`wave.html` を渡す。各8問、合計24問の操作確認用。Python、サーバー、ログイン、インターネット接続は不要。PCのブラウザでHTMLを開き、最後に **「回答ファイルを保存」** を押して、ダウンロードされたJSONを返してもらう。画像の出典表示もHTMLに含む。スマホの添付HTMLの開き方はアプリに依存するため、まずPCで試す。
+生成される `results/triangle_ready/surveys/` の `geometry.html`、`cat.html`、`wave.html` を渡す。各8問、合計24問の操作確認用。Python、サーバー、ログイン、インターネット接続は不要。PCのブラウザでHTMLを開き、最後に **「回答ファイルを保存」** を押して、ダウンロードされたJSONを返してもらう。画像の出典表示もHTMLに含む。スマホの添付HTMLの開き方はアプリに依存するため、まずPCで試す。
 
 途中経過はブラウザのlocalStorageに保存する。ファイルURLでの保存はブラウザ設定に依存するため、保存できない場合は画面に注意を表示する。プライベートブラウズでは永続保存を期待しない。回答JSONは送信やアップロードされず、本人がファイルとして返す。
 
 ```sh
 # geometryに対応する回答を取り込む（他画像の回答や重複取り込みは拒否）
 .venv/bin/python -m src.triangle import \
-  --session results/triangle_pilot/geometry/collect \
+  --session results/triangle_ready/geometry/collect \
   --answers /path/to/triangle-answers-xxxxxxxx.json
 
 # 報酬モデル学習 → 固定した報酬で方策を自動更新
 .venv/bin/python -m src.triangle train \
-  --session results/triangle_pilot/geometry/collect \
-  --output results/triangle_pilot/geometry/rlhf
+  --session results/triangle_ready/geometry/collect \
+  --output results/triangle_ready/geometry/rlhf
 ```
 
 友達が同じPCで回答するなら、`serve --session .../collect` でもよい。配布HTMLとローカル画面で同じセッションに二重回答しない。別の友達には `prepare_triangle.py --participant friend02 --output results/triangle_friend02` などで別のセッションを準備する。現状は参加者・画像ごとに学習し、複数参加者のデータをプールする機能は含まない。
@@ -45,11 +45,11 @@ IECは1画像33問、12個体の勝ち抜き比較を3回行う設定。各比�
 | 部分 | 実装 |
 |---|---|
 | 表現 | 固定個数の三角形。1枚につき頂点6変数＋RGB3変数＋透明度1変数。潜在変数をsigmoidで範囲に変換し、順番にアルファ合成 |
-| 基準GA | 元画像の領域平均色を使う揺らした格子の三角分割で初期化。画素の絶対値誤差（MAE）、上位親の三角形単位の一様交叉、突然変異、1個体のエリート保存 |
+| 基準GA | 元画像の色境界付近に頂点を重点配置するDelaunay三角分割で初期化（8枚以上の偶数枚。小規模・奇数枚は格子分割）。各領域の平均色を設定。画素の絶対値誤差（MAE）、上位親の三角形単位の一様交叉、突然変異、1個体のエリート保存 |
 | IEC | 人の勝ち抜き比較を使った親選択。各世代で勝ち残りを保存。MAEは事前のウォームアップだけに使用 |
-| 収集用候補 | GAの初期・途中・最終の最大5時点から候補を固定。描画が完全一致する候補を除去し、異なるペアを無作為抽出 |
+| 収集用候補 | GAの最後の20%区間の最大5時点から候補を固定。最終最良MAE＋0.025以内に絞り、描画が完全一致する候補を除去。異なるペアを無作為抽出 |
 | 報酬モデル | 8×8のRGB配置＋MAE・MSE・エッジ誤差の特徴量。Bradley–Terry型の正則化付きロジスティック学習。同点は目標0.5、判断不能は除外 |
-| RLHF | 完全な三角形遺伝子を1回の行動として生成するGaussian方策。1ステップのREINFORCE（contextual bandit）。分散固定、leave-one-out baseline、初期方策へのKLペナルティ |
+| RLHF | 完全な三角形遺伝子を1回の行動として生成するGaussian方策。1ステップのREINFORCE（contextual bandit）。分散固定（既定の標準偏差0.06）、leave-one-out baseline、初期方策へのKLペナルティ |
 
 RLHFの報酬は学習モデルのスコアをtanhで制限する。方策は収集候補中でMAEが最良の遺伝子を中心に初期化する。出力 `best.png` は初期中心・サンプル・更新した中心のうち学習報酬が最高だったもの。`policy.json` には最終方策と初期方策、`reward.json` に報酬モデル、`history.json` に報酬とKL、`provenance.json` に学習時の回答スナップショットとソースハッシュを保存する。
 
@@ -61,22 +61,22 @@ RLHFの報酬は学習モデルのスコアをtanhで制限する。方策は収
 
 ```sh
 .venv/bin/python -m src.triangle init \
-  --mode evaluate --target data/triangle/targets/geometry.png \
-  --output results/triangle_pilot/geometry/final_evaluation \
-  --candidates results/triangle_pilot/geometry/iec/baseline/best.json \
-               results/triangle_pilot/geometry/iec/iec/best.json \
-               results/triangle_pilot/geometry/rlhf/best.json
+  --mode evaluate --size 96 --target data/triangle/targets/geometry.png \
+  --output results/triangle_ready/geometry/final_evaluation \
+  --candidates results/triangle_ready/geometry/iec/baseline/best.json \
+               results/triangle_ready/geometry/iec/iec/best.json \
+               results/triangle_ready/geometry/rlhf/best.json
 
 .venv/bin/python -m src.triangle export \
-  --session results/triangle_pilot/geometry/final_evaluation \
-  --output results/triangle_pilot/surveys/geometry_final.html
+  --session results/triangle_ready/geometry/final_evaluation \
+  --output results/triangle_ready/surveys/geometry_final.html
 ```
 
 3手法なら全3ペアを一度ずつ比較する。評価データは `train` に渡しても拒否する。学習用画像に対する別回答での評価であり、未見画像への汎化評価ではない。自分の好みを学んだIECと友達の好みを学んだRLHFの差には、評価者の違いも含まれる。計算予算や人の回答数も同じではないので、現状の出力だけで手法の優劣は主張しない。
 
 ## 画像とパラメータ
 
-`configs/triangle_pilot.json` に3画像、seed、三角形数、画像サイズ、人口数、ウォームアップ世代数、質問数をまとめた。変更した実験には新しい出力先を使う。前処理はEXIF向き補正、透過は白に合成、アスペクト比を保って長辺64pxへ縮小。トリミングはしない。
+`configs/triangle_pilot.json` に3画像、seed、三角形数、画像サイズ、人口数、ウォームアップ世代数、質問数をまとめた。現在の試行設定は三角形256枚、人口12、GAウォームアップ160世代。以前の32枚・64pxの試行結果は `results/triangle_pilot/` に残し、新版は `results/triangle_ready/` に生成する。変更した実験には新しい出力先を使う。前処理はEXIF向き補正、透過は白に合成、アスペクト比を保って長辺96pxへ縮小。トリミングはしない。
 
 - `geometry.png`：このプロジェクトで生成した幾何学画像。モンドリアンの複製ではない。先に挙げたNGAの作品画像は、[作品ページ](https://www.nga.gov/artworks/52614-tableau-no-iv-lozenge-composition-red-gray-blue-yellow-and-black)にダウンロード不可とあるため取得していない。
 - `cat.jpg`：Wikipedbeing, [Tabby cat portrait](https://commons.wikimedia.org/wiki/File:Tabby_cat_portrait.jpg), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)。縮小・三角近似することを画面にも記載する。

@@ -33,10 +33,13 @@ class Session:
         rng = np.random.default_rng(seed)
         pop = initial_population(rng, population, triangles, target)
         pool = []
-        snapshot_steps = {0, warmup // 4, warmup // 2, 3 * warmup // 4, warmup}
+        pool_generations = []
+        # Collect only the final fifth of the GA run, never the rough early pool.
+        snapshot_steps = set(np.linspace(warmup * 4 // 5, warmup, 5, dtype=int))
         for step in range(warmup + 1):
             if mode == 'collect' and step in snapshot_steps:
                 pool.extend(g.tolist() for g in pop)
+                pool_generations.extend([step] * len(pop))
             if step < warmup:
                 pop = breed(pop, [quality(g, target) for g in pop], rng)
         sources = []
@@ -58,9 +61,12 @@ class Session:
         elif mode == 'collect':
             # Elites recur across snapshots; do not ask people to compare exact duplicates.
             unique = {}
-            for g in pool:
-                unique.setdefault(render(g, target).tobytes(), g)
-            pool = list(unique.values())
+            best_quality = max(quality(g, target) for g in pop)
+            for g, step in zip(pool, pool_generations):
+                if quality(g, target) >= best_quality - .025:
+                    unique.setdefault(render(g, target).tobytes(), (g, step))
+            pool = [item[0] for item in unique.values()]
+            pool_generations = [item[1] for item in unique.values()]
             if len(pool) < 2:
                 raise ValueError('Not enough distinct rendered candidates for collection')
         pairs = []
@@ -73,7 +79,10 @@ class Session:
         state = dict(schema=1, mode=mode, participant=participant, seed=seed, credit=credit,
                      target_sha256=target_hash(target), triangles=triangles,
                      warmup=warmup, target_size=list(target.size),
-                     initialization='jittered-grid-image-color-v1',
+                     initialization=('edge-delaunay-image-color-v1' if triangles >= 8 and triangles % 2 == 0
+                                     else 'jittered-grid-image-color-v1'),
+                     collection_window='last-20-percent', collection_mae_tolerance=.025,
+                     pool_generations=pool_generations if mode == 'collect' else [],
                      population=population, budget=questions if mode == 'iec' else len(pairs),
                      generation=0, pool=pool, pairs=pairs, sources=sources,
                      answers=[], version=0, champion=0, challenger=1,

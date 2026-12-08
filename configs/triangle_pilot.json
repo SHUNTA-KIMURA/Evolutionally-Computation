@@ -1,9 +1,9 @@
 {
   "seed": 6,
-  "size": 64,
-  "triangles": 32,
+  "size": 96,
+  "triangles": 256,
   "population": 12,
-  "warmup": 100,
+  "warmup": 160,
   "iec_questions": 33,
   "collect_questions": 8,
   "targets": [

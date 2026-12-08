@@ -105,7 +105,7 @@ def main():
     training.add_argument('--seed', type=int, default=6)
     training.add_argument('--steps', type=int, default=80)
     training.add_argument('--batch', type=int, default=24)
-    training.add_argument('--sigma', type=float, default=.25)
+    training.add_argument('--sigma', type=float, default=.06)
     export = sub.add_parser('export', help='Export standalone HTML questionnaire (no Python needed to answer)')
     export.add_argument('--session', required=True)
     export.add_argument('--output', required=True)

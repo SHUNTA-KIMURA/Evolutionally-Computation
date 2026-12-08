@@ -6,6 +6,8 @@ this is a contextual-bandit form of RLHF, not a sequential drawing agent.
 from pathlib import Path
 import hashlib
 import json
+import os
+import tempfile
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageOps
@@ -65,6 +67,8 @@ def features(genome, target):
 def initial_population(rng, count, triangles, target=None):
     if target is None:
         return rng.normal(0, 1.5, (count, triangles, 10))
+    if triangles >= 8 and triangles % 2 == 0:
+        return adaptive_population(rng, count, triangles, target)
     # Image-aware low-poly seeds make human comparisons useful before lengthy GA
     # runs. Each grid cell supplies two triangles; all methods share this start.
     cells = int(np.ceil(triangles / 2))
@@ -98,6 +102,49 @@ def initial_population(rng, count, triangles, target=None):
     return np.asarray(result)
 
 
+def adaptive_population(rng, count, triangles, target):
+    """Delaunay mesh with color-edge weighted vertices and shared connectivity.
+
+    Four hull corners and N interior points yield 2N+2 triangles. Sharing the
+    mesh across individuals gives corresponding triangles a common meaning.
+    """
+    os.environ.setdefault('MPLCONFIGDIR', str(Path(tempfile.gettempdir()) / 'triangle-matplotlib'))
+    from matplotlib.tri import Triangulation
+    pixels = np.asarray(target, dtype=float) / 255
+    interior_count = triangles // 2 - 1
+    available = (target.height - 2) * (target.width - 2)
+    if interior_count > available or min(target.size) < 4:
+        raise ValueError('Adaptive mesh needs a larger target or fewer triangles')
+    dy, dx = np.gradient(pixels, axis=(0, 1))
+    edge = np.sqrt(np.mean(dx * dx + dy * dy, axis=2))[1:-1, 1:-1].ravel()
+    weights = edge ** 2 + 1e-12
+    probabilities = .2 / len(weights) + .8 * weights / weights.sum()
+    indices = rng.choice(available, interior_count, replace=False, p=probabilities)
+    y, x = np.unravel_index(indices, (target.height - 2, target.width - 2))
+    scale = np.array([target.width - 1, target.height - 1])
+    interior = (np.c_[x + 1, y + 1] + rng.uniform(-.3, .3, (interior_count, 2))) / scale
+    points = np.r_[np.array([[0., 0.], [1., 0.], [1., 1.], [0., 1.]]), interior]
+    mesh = Triangulation(points[:, 0], points[:, 1]).triangles
+    if len(mesh) != triangles:
+        raise ValueError('Unexpected mesh size; choose another seed')
+    result = []
+    for _ in range(count):
+        vertices = points.copy()
+        vertices[4:] += rng.normal(0, .35, (interior_count, 2)) / scale
+        vertices = np.clip(vertices, 0, 1)
+        genes = []
+        for indices in mesh:
+            v = vertices[indices]
+            mask = Image.new('L', target.size)
+            ImageDraw.Draw(mask).polygon([tuple(p) for p in v * scale], fill=255)
+            selected = pixels[np.asarray(mask) > 0]
+            color = selected.mean(axis=0) if len(selected) else pixels.mean(axis=(0, 1))
+            values = np.clip(np.r_[v.ravel(), color + rng.normal(0, .008, 3), .995], .001, .999)
+            genes.append(np.log(values / (1 - values)))
+        result.append(genes)
+    return np.asarray(result)
+
+
 def breed(population, scores, rng, sigma=.35):
     order = np.argsort(scores)[::-1]
     parents = population[order[:max(2, len(population) // 2)]]
@@ -106,7 +153,8 @@ def breed(population, scores, rng, sigma=.35):
         a, b = parents[rng.integers(len(parents), size=2)]
         mask = rng.random((len(a), 1)) < .5
         child = np.where(mask, a, b).copy()
-        change = rng.random(child.shape) < .3
+        # Keep expected changed genes roughly constant as triangle counts grow.
+        change = rng.random(child.shape) < min(.3, 2 / len(child))
         child += change * rng.normal(0, sigma, child.shape)
         children.append(np.clip(child, -8, 8))
     return np.asarray(children)

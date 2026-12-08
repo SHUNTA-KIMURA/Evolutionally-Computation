@@ -10,7 +10,7 @@ from urllib.request import Request, urlopen
 import numpy as np
 from PIL import Image
 
-from src.triangle.core import features, fit_reward, policy_step, render, target_hash
+from src.triangle.core import features, fit_reward, initial_population, policy_step, quality, render, target_hash
 from src.triangle.session import Session
 from src.triangle.server import make_server
 from src.triangle.__main__ import train
@@ -173,6 +173,27 @@ class TriangleTests(unittest.TestCase):
             self.assertIn('responded_at', answer)
         with self.assertRaises(ValueError):
             import_answers(s.directory, source)
+
+    def test_adaptive_mesh_reproducible_and_better_than_random_shapes(self):
+        from src.triangle.core import make_demo, load_target
+        path = self.root / 'target.png'
+        make_demo(path)
+        target = load_target(path, 48)
+        a = initial_population(np.random.default_rng(6), 4, 32, target)
+        b = initial_population(np.random.default_rng(6), 4, 32, target)
+        np.testing.assert_array_equal(a, b)
+        self.assertEqual(a.shape, (4, 32, 10))
+        random = initial_population(np.random.default_rng(6), 4, 32)
+        self.assertGreater(np.mean([quality(g, target) for g in a]),
+                           np.mean([quality(g, target) for g in random]) + .05)
+
+    def test_collect_uses_late_candidates_with_quality_floor(self):
+        s = Session.create(self.root / 'late', self.target, mode='collect',
+                           triangles=8, population=4, warmup=10, questions=4)
+        self.assertTrue(all(step >= 8 for step in s.state['pool_generations']))
+        baseline = json.loads((s.directory / 'baseline/best.json').read_text())
+        self.assertTrue(all(1 - quality(g, self.target) <= baseline['mae'] + .025 + 1e-12
+                            for g in s.state['pool']))
 
 
 if __name__ == '__main__':
