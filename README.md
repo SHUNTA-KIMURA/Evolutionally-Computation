@@ -4,6 +4,8 @@ Implementation and experiments for a university artificial intelligence assignme
 
 Assignment 6 adds triangle-image approximation, resumable IEC, offline comparison questionnaires, and a small RLHF bandit pilot. See [TRIANGLE.md](TRIANGLE.md) for preparation, evaluation, and limitations.
 
+Feedback surveys: [open the three-image evaluation page](https://shunta-kimura.github.io/Evolutionally-Computation/). Each image has eight comparisons, followed by response JSON download and the corresponding Drive submission link.
+
 ## Methods
 
 - A three-dimensional cubic-lattice HP model and Darwinian, Baldwinian, and Lamarckian genetic algorithms.
