@@ -4,6 +4,7 @@ import hashlib
 from io import BytesIO
 from html import escape
 import json
+import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -47,7 +48,7 @@ window.addEventListener('DOMContentLoaded',()=>{
  download.disabled=saved.length!==portable.pairs.length;
  download.onclick=()=>{
   const blob=new Blob([JSON.stringify({survey_id:portable.id,answers:saved},null,2)],{type:'application/json'});
-  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='triangle-answers-'+portable.id.slice(0,8)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=portable.filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  };
  document.querySelector('#done').textContent=portable.upload_url
   ?'回答ありがとうございました。以下の手順で回答を提出してください。'
@@ -99,7 +100,10 @@ def export_survey(directory, output, upload_url=None, label=None, overwrite=Fals
     if label is not None:
         blueprint['label'] = label
     images = [_data_url(render(g, session.target)) for g in s['pool']]
+    slug = re.sub(r'[^a-zA-Z0-9_-]+', '_', output.stem).strip('_').lower() or 'triangle'
+    slug = {'wave': 'hokusai'}.get(slug, slug)
     payload = dict(id=blueprint['id'], pairs=blueprint['pairs'], images=images,
+                   filename=f'{slug}_answers_{blueprint["id"][:8]}.json',
                    target=_data_url(session.target), mode=s['mode'],
                    upload_url=blueprint.get('upload_url', ''), label=blueprint.get('label', ''))
     bridge = BRIDGE.replace('__PAYLOAD__', json.dumps(payload).replace('<', '\\u003c'))
