@@ -1,0 +1,31 @@
+{
+  "population_size": 20,
+  "max_generations": 5,
+  "tournament_size": 3,
+  "crossover_rate": 0.8,
+  "mutation_rate": 0.1,
+  "elites": 2,
+  "local_evaluation_budget": 64,
+  "evaluation_budget": 6000,
+  "stop_on_target": false,
+  "budget_modes": [
+    "generations",
+    "evaluations"
+  ],
+  "seeds": [
+    0,
+    1
+  ],
+  "benchmarks": [
+    "short8",
+    "hp48_02"
+  ],
+  "algorithms": [
+    "baldwinian",
+    "lamarckian"
+  ],
+  "local_search": "simulated_annealing",
+  "sa_initial_temperature": 1.5,
+  "sa_final_temperature": 0.05,
+  "sa_proposals_per_evaluation": 200
+}

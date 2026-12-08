@@ -1,0 +1,37 @@
+{
+  "population_size": 20,
+  "max_generations": 8,
+  "tournament_size": 3,
+  "crossover_rate": 0.8,
+  "mutation_rate": 0.1,
+  "elites": 2,
+  "local_evaluation_budget": 64,
+  "evaluation_budget": 6000,
+  "stop_on_target": false,
+  "budget_modes": [
+    "generations",
+    "evaluations"
+  ],
+  "seeds": [
+    0,
+    1
+  ],
+  "benchmarks": [
+    "hp48_02",
+    "short8"
+  ],
+  "variants": [
+    "F",
+    "FG"
+  ],
+  "local_search": "hill_climbing",
+  "replay_capacity": 512,
+  "replay_warmup": 64,
+  "neural_batch_size": 32,
+  "neural_updates_per_generation": 2,
+  "neural_learning_rate": 0.001,
+  "neural_exploration": 0.2,
+  "mate_temperature": 0.5,
+  "cut_temperature": 0.5,
+  "parameter_count": 21144
+}

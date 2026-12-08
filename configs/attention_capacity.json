@@ -1,0 +1,15 @@
+{
+  "base_config": "attention.json",
+  "benchmarks": ["hp48_01", "hp48_02", "hp48_03", "hp48_04", "hp48_05", "hp48_06", "hp48_07", "hp48_08", "hp48_09", "hp48_10"],
+  "cases": [
+    {"name": "base", "overrides": {}},
+    {"name": "updates8", "overrides": {"neural_updates_per_generation": 8}},
+    {"name": "updates16", "overrides": {"neural_updates_per_generation": 16}},
+    {"name": "latent24", "overrides": {"latent_dim": 24}},
+    {"name": "latent96", "overrides": {"latent_dim": 96}},
+    {"name": "key24", "overrides": {"key_dim": 24}},
+    {"name": "hidden96", "overrides": {"encoder_hidden": [96]}},
+    {"name": "hidden192", "overrides": {"encoder_hidden": [192]}},
+    {"name": "hidden96x96", "overrides": {"encoder_hidden": [96, 96]}}
+  ]
+}

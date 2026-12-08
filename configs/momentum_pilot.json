@@ -1,0 +1,35 @@
+{
+  "population_size": 20,
+  "max_generations": 5,
+  "tournament_size": 3,
+  "crossover_rate": 0.8,
+  "mutation_rate": 0.1,
+  "elites": 2,
+  "local_evaluation_budget": 64,
+  "evaluation_budget": 6000,
+  "stop_on_target": false,
+  "budget_modes": [
+    "generations",
+    "evaluations"
+  ],
+  "seeds": [
+    0,
+    1
+  ],
+  "benchmarks": [
+    "short8",
+    "hp48_02"
+  ],
+  "algorithms": [
+    "baldwinian",
+    "lamarckian"
+  ],
+  "local_search": "adam_momentum",
+  "adam_beta1": 0.9,
+  "adam_beta2": 0.999,
+  "adam_epsilon": 1e-08,
+  "selection_temperature": 0.5,
+  "uphill_cap": 1,
+  "support_scale": 1.5,
+  "proposals_per_evaluation": 200
+}
