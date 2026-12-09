@@ -110,3 +110,21 @@ RLHFの報酬は学習モデルのスコアをtanhで制限する。方策は収
 回答ファイル単位のleave-one-outで好み予測の一致率と多数決の基準値も計算する。ただし回答者が変わっても同じ8ペアなので、未見ペア・未見画像への汎化性能ではない。モデルの学習報酬が上昇しても、人が完成画像を好むことを示すものではない。最終的な人による評価とIECの実験は別途必要。
 
 出力には入力監査、原回答のスナップショット、集約セッション、各seedの方策・報酬モデル・GA出力、`summary.csv`、`summary.json`、`comparison.png`、完了時の `completion.json` を保存する。入力のファイル名や回答内容を含むため、実験フォルダはGit管理外に保つ。出力先が空でない場合は上書きを拒否する。
+
+## 手法名を伏せた最終評価（メッセージ返信）
+
+公開ページは `/final/`。元画像と3候補を同時に表示し、「一番元画像の特徴を残しつつ、見た目が好ましいものを選んでください。」と明記する。各画像1問、計3問。対象は画素誤差GA・IEC・RLHFの完成画像で、GAとRLHFは全画像でseed 6に固定する。候補A/B/Cの並び順と画像の出題順はブラウザで無作為化し、途中保存・再開時には保持する。
+
+回答後は選択一覧を含む返信文をコピーし、依頼者へのメッセージに貼り付けて返す。最終評価はJSON保存やDrive提出を必要としない。候補の並び順が異なるので、返信文の回答コードも含めて返してもらう。
+
+```sh
+.venv/bin/python -m src.triangle.final_survey build
+
+# 受け取った返信文を1人分ずつテキストファイルに保存して照合する
+.venv/bin/python -m src.triangle.final_survey decode \
+  --manifest results/triangle_final_evaluation_20261210/manifest.json \
+  --reply results/triangle_final_evaluation_20261210/reply_01.txt \
+  --output results/triangle_final_evaluation_20261210/decoded_01.json
+```
+
+手法との対応表はローカルの `results/triangle_final_evaluation_20261210/manifest.json` だけに保存し、公開HTMLには画像・無意味な回答コード・元画像の出典だけを含める。再生成では既存対応表を再利用し、候補画像の変更は拒否する。受け取った返信文と照合後の回答もGit管理外に置く。この評価は今回の3画像に対する評価であり、未見画像への汎化や、人数・予算が揃った手法間比較を保証するものではない。
