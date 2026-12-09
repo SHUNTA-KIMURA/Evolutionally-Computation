@@ -4,6 +4,7 @@ from pathlib import Path
 import tempfile
 import threading
 import unittest
+import uuid
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -194,6 +195,33 @@ class TriangleTests(unittest.TestCase):
         baseline = json.loads((s.directory / 'baseline/best.json').read_text())
         self.assertTrue(all(1 - quality(g, self.target) <= baseline['mae'] + .025 + 1e-12
                             for g in s.state['pool']))
+
+    def test_shared_survey_keeps_respondents_separate_and_refuses_overwrite(self):
+        s = self.create(mode='collect')
+        export_survey(s.directory, self.root / 'shared.html')
+        blueprint = json.loads((s.directory / 'survey.json').read_text())
+        source = self.root / 'response.json'
+        imported = []
+        for choice in ('left', 'right'):
+            data = dict(survey_id=blueprint['id'], respondent_id=str(uuid.uuid4()),
+                        answers=[dict(index=i, choice=choice, timestamp='2026-12-09T00:00:00Z')
+                                 for i in range(s.state['budget'])])
+            source.write_text(json.dumps(data))
+            destination = import_answers(s.directory, source)
+            imported.append(destination)
+            response = Session(destination)
+            self.assertEqual(response.state['participant'], data['respondent_id'])
+            self.assertTrue(all(a['choice'] == choice for a in response.state['answers']))
+            before = (destination / 'session.json').read_bytes()
+            with self.assertRaises(ValueError):
+                import_answers(s.directory, source)
+            self.assertEqual(before, (destination / 'session.json').read_bytes())
+        self.assertNotEqual(*imported)
+        self.assertEqual(Session(s.directory).state['answers'], [])
+        data['respondent_id'] = '../../escape'
+        source.write_text(json.dumps(data))
+        with self.assertRaises(ValueError):
+            import_answers(s.directory, source)
 
 
 if __name__ == '__main__':

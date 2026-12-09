@@ -24,7 +24,7 @@ IECは1画像33問、12個体の勝ち抜き比較を3回行う設定。各比�
 
 生成される `results/triangle_ready/surveys/` の `geometry.html`、`cat.html`、`wave.html` を渡す。各8問、合計24問の操作確認用。Python、サーバー、ログイン、インターネット接続は不要。PCのブラウザでHTMLを開き、最後に **「回答ファイルを保存」** を押して、ダウンロードされたJSONを返してもらう。画像の出典表示もHTMLに含む。スマホの添付HTMLの開き方はアプリに依存するため、まずPCで試す。
 
-保存する回答ファイル名は `geometry_answers_<ID>.json`、`cat_answers_<ID>.json`、`hokusai_answers_<ID>.json`。
+保存する回答ファイル名は `cat_answers_<調査ID>_<匿名回答者ID>.json` など。画像名は `geometry`・`cat`・`hokusai`。匿名回答者IDはブラウザでランダムなUUIDを発行し、同じブラウザでは3画像に共通して使用する。調査ID（survey_id）は同じ問題セットなら全員共通、respondent_idはブラウザごとに異なる。氏名・メールアドレスは収集しない。既存の回答進捗は引き継ぎ、再ダウンロード時に匿名回答者IDを付ける。ブラウザや端末を変えると別IDになる。
 
 途中経過はブラウザのlocalStorageに保存する。ファイルURLでの保存はブラウザ設定に依存するため、保存できない場合は画面に注意を表示する。プライベートブラウズでは永続保存を期待しない。回答JSONは送信やアップロードされず、本人がファイルとして返す。
 
@@ -38,11 +38,11 @@ IECは1画像33問、12個体の勝ち抜き比較を3回行う設定。各比�
 
 # 報酬モデル学習 → 固定した報酬で方策を自動更新
 .venv/bin/python -m src.triangle train \
-  --session results/triangle_ready/geometry/collect \
+  --session results/triangle_ready/geometry/collect/respondents/回答者ID \
   --output results/triangle_ready/geometry/rlhf
 ```
 
-友達が同じPCで回答するなら、`serve --session .../collect` でもよい。配布HTMLとローカル画面で同じセッションに二重回答しない。別の友達には `prepare_triangle.py --participant friend02 --output results/triangle_friend02` などで別のセッションを準備する。現状は参加者・画像ごとに学習し、複数参加者のデータをプールする機能は含まない。
+友達が同じPCで回答するなら、`serve --session .../collect` でもよい。配布HTMLとローカル画面で同じセッションに二重回答しない。公開URLは複数の友達に同じものを配布できる。respondent_id付きのJSONをimportすると、元の調査セッションには書き込まず `collect/respondents/<匿名回答者ID>/` に回答者別の学習可能なセッションを作る。取り込み先はコマンドの出力で確認できる。同じIDの再取り込みは拒否し、既存回答は上書きしない。旧形式のrespondent_idなしJSONにも対応するが、元セッションへの1回限りの取り込みになる。学習は回答者・画像ごとで、複数参加者のデータをプールする機能は含まない。
 
 ## 手法と保存物
 
