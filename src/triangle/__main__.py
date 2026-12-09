@@ -57,6 +57,8 @@ def train(args):
         history.append(dict(step=step + 1, reward_mean=float(rewards.mean()),
                             reward_best=best_reward,
                             policy_kl=float(np.sum((mean - reference) ** 2) / (2 * args.sigma ** 2))))
+        if step == 0 or (step + 1) % 20 == 0 or step + 1 == args.steps:
+            print(f'RLHF seed={args.seed}: {step + 1}/{args.steps}, learned reward={best_reward:.5f}', flush=True)
     out.mkdir(parents=True, exist_ok=True)
     save_best(out, best, target, 'rlhf-bandit', seed=args.seed, comparisons=len(usable))
     target.save(out / 'target.png')
